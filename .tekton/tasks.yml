@@ -1,0 +1,42 @@
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: cleanup
+spec:
+  workspaces:
+    - name: output
+  params:
+    - name: old-release
+      type: string
+      default: "false"
+  steps:
+    - name: cleanup-workspace
+      image: python:3.9-slim
+      workingDir: $(workspaces.output.path)
+      script: |
+        #!/bin/bash
+        set -e
+        echo "Cleaning up workspace at $(workspaces.output.path)..."
+        rm -rf * .[^.]* 2>/dev/null || true
+        echo "Workspace cleaned successfully."
+
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: nose
+spec:
+  workspaces:
+    - name: output
+  steps:
+    - name: nosetests
+      image: python:3.9-slim
+      workingDir: $(workspaces.output.path)
+      script: |
+        #!/bin/bash
+        set -e
+        python -m pip install --upgrade pip
+        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        pip install nose coverage
+        nosetests -v --with-spec --spec-color
